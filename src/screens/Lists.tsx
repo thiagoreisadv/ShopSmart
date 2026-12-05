@@ -410,7 +410,7 @@ export default function Lists() {
         open={!!moving}
         onClose={() => setMoving(null)}
         title={moving ? `Mover para…` : ''}
-        actions={moving ? ([{ label: ANY_STORE, icon: 'Store', detail: !moving.storeId ? 'mercado atual' : undefined, run: () => moveListItem(activeId, moving.id, null) }, ...stores.map((st): ActionItem => ({ label: st.name, icon: 'Store', detail: moving.storeId === st.id ? 'mercado atual' : undefined, run: () => { moveListItem(activeId, moving.id, st.id); toast(`“${moving.name}” → ${st.name}`, 'success') } }))] as ActionItem[]) : []}
+        actions={moving ? ([{ label: ANY_STORE, icon: 'Store', detail: !moving.storeId ? 'mercado atual' : undefined, run: () => moveListItem(activeId, moving.id, null) }, ...stores.map((st): ActionItem => ({ label: st.name, icon: 'Store', detail: moving.storeId === st.id ? 'mercado atual' : undefined, run: () => moveListItem(activeId, moving.id, st.id) }))] as ActionItem[]) : []}
       />
       <ItemEditSheet listId={activeId} item={edit} open={!!edit} onClose={() => setEdit(null)} />
       <Suspense fallback={null}>{scan && <SmartCapture mode="list" onListProduct={onScanned} onClose={() => setScan(false)} />}</Suspense>
