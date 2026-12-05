@@ -91,6 +91,17 @@ test.describe('Gemini nas configurações', () => {
     await expect(page.getByText(/Não funcionou: sem conexão com o Gemini/)).toBeVisible()
   })
 
+  test('chave colada com aspas, quebra de linha e prefixo "key=" é aceita e guardada limpa', async ({ page }) => {
+    const seen = await mockGemini(page)
+    await openApp(page, '#/config')
+    await page.getByLabel('Chave da API do Gemini').fill(` key="${KEY}"\n`)
+    await page.getByRole('button', { name: 'Salvar' }).first().click()
+    await expect(page.getByText(/Chave salva neste aparelho/).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Testar' }).click()
+    await expect(page.getByText(/Funcionando/)).toBeVisible()
+    expect(seen.every((s) => s.key === KEY)).toBe(true)
+  })
+
   test('formato inválido de chave é recusado sem salvar', async ({ page }) => {
     await openApp(page, '#/config')
     await page.getByLabel('Chave da API do Gemini').fill('curta')

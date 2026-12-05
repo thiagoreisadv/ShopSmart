@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Banner, Button, Card } from '@/components/ui'
 import { Icon } from '@/components/Icon'
-import { deleteGeminiKey, getGeminiKey, isStoragePersisted, looksLikeKey, maskKey, saveGeminiKey } from '@/services/gemini/secret'
+import { cleanKey, deleteGeminiKey, getGeminiKey, isStoragePersisted, looksLikeKey, maskKey, saveGeminiKey } from '@/services/gemini/secret'
 import { describeError, testKey } from '@/services/gemini/client'
 import { toast } from '@/store/ui'
 
@@ -25,20 +25,21 @@ export default function GeminiSection() {
 
   const save = async () => {
     if (!looksLikeKey(value)) {
-      setStatus({ kind: 'err', text: 'Essa chave parece inválida. Copie a chave inteira do Google AI Studio.' })
+      const n = cleanKey(value).length
+      setStatus({ kind: 'err', text: n < 20 ? `Recebi só ${n} caracteres: a chave parece cortada. Copie a chave inteira do Google AI Studio.` : 'A chave tem espaços ou caracteres estranhos. Copie só a chave, sem texto extra.' })
       return
     }
     try {
       const { persisted: p } = await saveGeminiKey(value)
       setValue('')
       await refresh()
-      setStatus({ kind: 'ok', text: p ? 'Chave salva neste aparelho (armazenamento protegido).' : 'Chave salva neste aparelho.' })
+      setStatus({ kind: 'ok', text: `${p ? 'Chave salva neste aparelho (armazenamento protegido).' : 'Chave salva neste aparelho.'} Toque em Testar para confirmar com o Google.` })
     } catch {
       setStatus({ kind: 'err', text: 'Não consegui salvar a chave neste navegador.' })
     }
   }
   const test = async () => {
-    const k = value.trim() || (await getGeminiKey())
+    const k = (value.trim() ? cleanKey(value) : '') || (await getGeminiKey())
     if (!k) {
       setStatus({ kind: 'err', text: 'Cole ou salve uma chave primeiro.' })
       return

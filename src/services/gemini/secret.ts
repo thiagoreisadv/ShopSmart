@@ -17,13 +17,27 @@ export async function getGeminiKey(): Promise<string | null> {
   return cache
 }
 
-/** Valida só o formato básico (sem chamar a rede). */
+/**
+ * Limpa o que costuma vir junto ao colar: espaços/quebras de linha, caracteres invisíveis, aspas e prefixos
+ * como "key=" ou "Bearer ". Não valida se a chave funciona — isso é papel do botão "Testar".
+ */
+export function cleanKey(raw: string): string {
+  return raw
+    .replace(/[\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060\uFEFF\u00A0]/g, '')
+    .trim()
+    .replace(/^(?:x-goog-api-key|api[_ -]?key|key|bearer)\s*[:=]?\s*/i, '')
+    .replace(/^["'“”‘’`<]+|["'“”‘’`>;,]+$/g, '')
+    .trim()
+}
+
+/** Formato tolerante: sem espaços, tamanho plausível. (Chaves do Google já tiveram formatos diferentes.) */
 export function looksLikeKey(k: string): boolean {
-  return /^[A-Za-z0-9_-]{20,80}$/.test(k.trim())
+  const v = cleanKey(k)
+  return v.length >= 20 && v.length <= 300 && /^[\x21-\x7E]+$/.test(v) && !/\s/.test(v)
 }
 
 export async function saveGeminiKey(k: string): Promise<{ persisted: boolean }> {
-  const v = k.trim()
+  const v = cleanKey(k)
   if (!looksLikeKey(v)) throw new Error('Chave em formato inválido.')
   await kvSet(KEY, v)
   cache = v

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { buildPrompt, mapGeminiResult, GeminiFormatError } from '@/domain/paste/gemini'
 import { pickFlashModel, resolveModel, generateJson, testKey, GeminiError, describeError, defaultGeminiDeps } from '@/services/gemini/client'
-import { saveGeminiKey, getGeminiKey, deleteGeminiKey, maskKey, looksLikeKey, resetGeminiKeyCacheForTests } from '@/services/gemini/secret'
+import { saveGeminiKey, getGeminiKey, deleteGeminiKey, maskKey, looksLikeKey, cleanKey, resetGeminiKeyCacheForTests } from '@/services/gemini/secret'
 import { readPastedList, resetPasteAIForTests } from '@/services/pasteAI'
 import { dumpAll, createLogicalBackup, readLogicalBackup, listLogicalBackups } from '@/storage/backup'
 import { kvGet } from '@/storage/db'
@@ -205,6 +205,17 @@ describe('Gemini — a chave (guardada só no aparelho)', () => {
     await deleteGeminiKey()
     resetGeminiKeyCacheForTests()
     expect(await getGeminiKey()).toBeNull()
+  })
+  it('aceita a chave colada do jeito que vier (quebra de linha, invisíveis, aspas, prefixo, ponto, tamanho novo)', async () => {
+    for (const colado of [`${KEY}\n`, ` ${KEY} `, `\u200B${KEY}\u200B`, `"${KEY}"`, `“${KEY}”`, `key=${KEY}`, `API key: ${KEY}`, `Bearer ${KEY}`, `${KEY};`, `<${KEY}>`]) {
+      expect(cleanKey(colado)).toBe(KEY)
+      expect(looksLikeKey(colado)).toBe(true)
+    }
+    expect(looksLikeKey('AQ.Ab8RN6IexemploDeChaveNovaComPontos_123-456')).toBe(true) // formato com ponto
+    expect(looksLikeKey('A'.repeat(120))).toBe(true) // chave mais longa
+    resetGeminiKeyCacheForTests()
+    await saveGeminiKey(`  "${KEY}"\n`)
+    expect(await getGeminiKey()).toBe(KEY) // guardada já limpa
   })
   it('recusa formato inválido e mostra só os 4 últimos caracteres', async () => {
     expect(looksLikeKey('curta')).toBe(false)
