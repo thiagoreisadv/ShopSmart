@@ -450,3 +450,20 @@ body.camera-open .toasts { bottom: auto; top: calc(var(--safe-t) + 66px); }
 .date-chip { position: relative; cursor: pointer; }
 .date-chip input[type='date'] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
 .cart-item .ellipsis { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+
+/* ---------- v2.3 — colar lista ---------- */
+.paste-row { border: 1px solid var(--border); border-radius: var(--radius-l); padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
+.paste-row.off { opacity: 0.5; }
+.paste-name { resize: none; overflow: hidden; min-height: 44px; line-height: 1.3; font-weight: 600; padding-top: 10px; }
+.paste-ctrls { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding-left: 40px; }
+.paste-store { min-height: 40px; padding: 4px 8px; font-size: 14px; width: auto; max-width: 100%; flex: 1 1 130px; }
+.paste-note { margin-left: 40px; width: calc(100% - 40px); min-height: 40px; font-size: 14px; }
+.tag-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-left: 40px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; overflow-wrap: anywhere; }
+.tag.fixed { background: var(--primary-soft); color: var(--primary-soft-text); }
+.tag.doubt { background: var(--warn-soft); color: var(--warn-text); }
+.tag.dup { background: var(--info-soft); color: var(--info-text); }
+.tag.unk { background: var(--surface-2); color: var(--muted); font-weight: 500; }
+.paste-raw { padding-left: 40px; overflow-wrap: anywhere; }
+.paste-summary { line-height: 2; }
+.list-note { padding: 10px 12px; border-radius: var(--radius); background: var(--warn-soft); color: var(--warn-text); font-size: 14px; display: flex; gap: 8px; align-items: flex-start; }

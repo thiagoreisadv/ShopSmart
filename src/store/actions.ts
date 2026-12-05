@@ -163,6 +163,12 @@ export const renameListStore = (listId: string, storeId: string, name: string) =
 export const removeListStore = (listId: string, storeId: string) => updateList(listId, (d) => removeStoreFn(d, storeId))
 export const moveListItem = (listId: string, itemId: string, storeId: string | null) => updateList(listId, (d) => moveItemFn(d, itemId, storeId))
 
+/** Aplica o resultado do "Colar lista" (já calculado por applyPaste): só acrescenta; grava a lista inteira de uma vez. */
+export function applyListPaste(listId: string, next: ListData) {
+  updateList(listId, () => next)
+  for (const p of next.products.slice(0, 200)) if (!getState().frequent[p.name.toLowerCase()]) trackFrequent(p.name, p.category)
+}
+
 export function trackFrequent(name: string, category: string) {
   const n = name.trim()
   if (!n) return

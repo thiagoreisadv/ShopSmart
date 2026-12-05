@@ -22,6 +22,7 @@ import type { ListData, ListProduct, ListStore } from '@/domain/types'
 
 const SmartCapture = lazy(() => import('@/components/SmartCapture'))
 const ComparatorView = lazy(() => import('./more/Comparator'))
+const PasteListSheet = lazy(() => import('@/components/PasteListSheet'))
 
 function ListsManager({ open, onClose }: { open: boolean; onClose: () => void }) {
   const lists = useAppState((s) => s.lists)
@@ -211,6 +212,7 @@ export default function Lists() {
   const [finOpen, setFinOpen] = useState(false)
   const [marketDel, setMarketDel] = useState<string | null>(null)
   const [storesOpen, setStoresOpen] = useState(false)
+  const [pasteOpen, setPasteOpen] = useState(false)
   const [moving, setMoving] = useState<ListProduct | null>(null)
   const [addStoreId, setAddStoreId] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -293,7 +295,15 @@ export default function Lists() {
         </label>
         {data.purchaseDate !== todayISO() && <button className="chip" onClick={() => setPurchaseDate(activeId, todayISO())}>Hoje</button>}
         <button className="chip" onClick={() => setStoresOpen(true)}><Icon name="Store" /> Mercados{hasStores ? ` (${stores.length})` : ''}</button>
+        <button className="chip" onClick={() => setPasteOpen(true)}><Icon name="ClipboardPaste" /> Colar lista</button>
       </div>
+      {data.notes?.trim() && (
+        <div className="list-note" role="note" aria-label="Recado da lista">
+          <Icon name="FileText" size={18} />
+          <div className="grow item-name" style={{ whiteSpace: 'pre-line' }}>{data.notes}</div>
+          <button className="xs link" onClick={() => upd((d) => ({ ...d, notes: undefined }))}>Limpar</button>
+        </div>
+      )}
 
       {view !== 'compare' && (
         <>
@@ -405,6 +415,7 @@ export default function Lists() {
       )}
 
       <ListsManager open={mgr} onClose={() => setMgr(false)} />
+      <Suspense fallback={null}>{pasteOpen && <PasteListSheet listId={activeId} open={pasteOpen} onClose={() => setPasteOpen(false)} />}</Suspense>
       <StoresSheet listId={activeId} open={storesOpen} onClose={() => setStoresOpen(false)} onCreated={(id) => setAddStoreId(id)} />
       <ActionSheet
         open={!!moving}

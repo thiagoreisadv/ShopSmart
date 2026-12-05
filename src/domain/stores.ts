@@ -96,6 +96,7 @@ export function shareText(name: string, d: ListData, opts: { withPrices?: boolea
   let msg = `🛒 *${name} — ShopSmart* 🛒\n`
   if (isISODate(d.purchaseDate)) msg += `📅 Compra: ${formatPurchaseDate(d.purchaseDate)}\n`
   msg += '\n'
+  if (d.notes?.trim()) msg += `📝 Recado: ${d.notes.trim().replace(/\n+/g, ' / ')}\n\n`
   const groups = groupByStore(d)
   if (!groups.length) msg += 'A lista está vazia.\n\n'
   const cmp = compareMarkets(d)
@@ -129,12 +130,13 @@ export interface ListFileData {
   budget: string
   stores: ListStore[]
   purchaseDate: string
+  notes?: string
 }
 
 /** Mesmo formato da v1 (`name`, `markets`, `products`, `budget`) + `stores`, `purchaseDate` e `storeId` por item. */
 export function buildListExport(name: string, d: ListData): Record<string, unknown> {
   const n = normalizeList(d)
-  return { name, markets: n.markets, products: n.products, budget: n.budget, stores: n.stores, purchaseDate: n.purchaseDate, exportedAt: new Date().toISOString() }
+  return { name, markets: n.markets, products: n.products, budget: n.budget, stores: n.stores, purchaseDate: n.purchaseDate, ...(n.notes ? { notes: n.notes } : {}), exportedAt: new Date().toISOString() }
 }
 
 /** Valida/sanitiza um arquivo de lista (v1 ou atual). Nunca lança. */
@@ -156,5 +158,6 @@ export function sanitizeListFile(raw: Record<string, unknown>): ListFileData | n
     budget: raw.budget === undefined ? '0' : String(raw.budget),
     stores,
     purchaseDate: isISODate(raw.purchaseDate) ? raw.purchaseDate : todayISO(),
+    ...(typeof raw.notes === 'string' && raw.notes.trim() ? { notes: raw.notes } : {}),
   }
 }

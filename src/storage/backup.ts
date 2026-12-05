@@ -269,7 +269,7 @@ export async function importLegacyListFile(l: NonNullable<ParseResult['legacyLis
   const meta = (await kvGet<ListMeta[]>('listsMeta')) ?? []
   const id = uid('l')
   const entry: ListMeta = { id, name: l.name || 'Lista importada', createdAt: Date.now() }
-  await kvSet(`list:${id}`, normalizeList({ markets: l.markets, products: l.products, budget: l.budget, history: [], stores: l.stores, purchaseDate: l.purchaseDate }))
+  await kvSet(`list:${id}`, normalizeList({ markets: l.markets, products: l.products, budget: l.budget, history: [], stores: l.stores, purchaseDate: l.purchaseDate, notes: l.notes }))
   await kvSet('listsMeta', [...meta, entry])
   return entry
 }

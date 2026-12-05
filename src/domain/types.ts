@@ -55,6 +55,8 @@ export interface ListData {
   stores?: ListStore[]
   /** data da compra, AAAA-MM-DD (data local) */
   purchaseDate?: string
+  /** recados da lista (ex.: frases coladas do WhatsApp que não são produtos) */
+  notes?: string
 }
 
 /* ---------- Catálogo pessoal ---------- */
