@@ -106,7 +106,7 @@ test.describe('Gemini nas configurações', () => {
     await openApp(page, '#/config')
     await page.getByLabel('Chave da API do Gemini').fill('curta')
     await page.getByRole('button', { name: 'Salvar' }).first().click()
-    await expect(page.getByText(/parece inválida/)).toBeVisible()
+    await expect(page.getByText(/Recebi só 5 caracteres/)).toBeVisible()
     await expect(page.getByText('Nenhuma chave salva.')).toBeVisible()
   })
 
