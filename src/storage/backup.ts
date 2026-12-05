@@ -6,6 +6,7 @@ import { formatQty } from '@/lib/units'
 import { lineTotal } from '@/domain/cart'
 import { categoryById } from '@/domain/categories'
 import { uid } from '@/lib/id'
+import { sanitizeListFile, normalizeList, type ListFileData } from '@/domain/stores'
 
 export const BACKUP_FORMAT = 'shopsmart-backup'
 
@@ -90,7 +91,7 @@ export interface ParseResult {
   error?: string
   file?: BackupFile
   /** arquivo no formato da lista da v1 */
-  legacyList?: { name: string; markets: ListData['markets']; products: ListData['products']; budget: string }
+  legacyList?: ListFileData
   summary?: { lists: number; products: number; purchases: number; prices: number; supermarkets: number }
   warnings: string[]
 }
@@ -106,19 +107,11 @@ export function parseBackup(text: string): ParseResult {
     return { ok: false, error: 'O arquivo não é um JSON válido.', warnings }
   }
   if (!isObj(json)) return { ok: false, error: 'Estrutura inesperada.', warnings }
-  // Exportação de lista da v1
+  // Exportação de uma lista (v1 ou atual): mesmo formato, com mercados e data quando existirem
   if (Array.isArray(json.products) && Array.isArray(json.markets) && !json.format) {
-    return {
-      ok: true,
-      warnings,
-      legacyList: {
-        name: typeof json.name === 'string' ? json.name : 'Lista importada',
-        markets: json.markets as ListData['markets'],
-        products: json.products as ListData['products'],
-        budget: json.budget === undefined ? '0' : String(json.budget),
-      },
-      summary: { lists: 1, products: (json.products as unknown[]).length, purchases: 0, prices: 0, supermarkets: 0 },
-    }
+    const list = sanitizeListFile(json)
+    if (!list) return { ok: false, error: 'Lista inválida.', warnings }
+    return { ok: true, warnings, legacyList: list, summary: { lists: 1, products: list.products.length, purchases: 0, prices: 0, supermarkets: 0 } }
   }
   if (json.format !== BACKUP_FORMAT) return { ok: false, error: 'Este arquivo não é um backup do ShopSmart.', warnings }
   if (typeof json.schemaVersion !== 'number') return { ok: false, error: 'Versão do backup ausente.', warnings }
@@ -276,7 +269,7 @@ export async function importLegacyListFile(l: NonNullable<ParseResult['legacyLis
   const meta = (await kvGet<ListMeta[]>('listsMeta')) ?? []
   const id = uid('l')
   const entry: ListMeta = { id, name: l.name || 'Lista importada', createdAt: Date.now() }
-  await kvSet(`list:${id}`, { markets: l.markets, products: l.products, budget: l.budget, history: [] } satisfies ListData)
+  await kvSet(`list:${id}`, normalizeList({ markets: l.markets, products: l.products, budget: l.budget, history: [], stores: l.stores, purchaseDate: l.purchaseDate }))
   await kvSet('listsMeta', [...meta, entry])
   return entry
 }

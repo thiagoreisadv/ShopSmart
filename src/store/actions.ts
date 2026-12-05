@@ -21,6 +21,7 @@ import { cartTotals, crossedThreshold, findInCart, lineTotal, budgetStatus } fro
 import { applyUserEdit, matchProduct, newProduct, type ProductDraft } from '@/domain/catalog'
 import { parseMoney, formatBRL, type Cents } from '@/lib/money'
 import { uid, normalizeText } from '@/lib/id'
+import { addStore as addStoreFn, moveItem as moveItemFn, normalizeList, removeStore as removeStoreFn, renameStore as renameStoreFn, isISODate, todayISO } from '@/domain/stores'
 import { haptic, setHapticsEnabled } from './ui'
 import { guessCategory } from '@/domain/categories'
 import type { PriceUnit } from '@/lib/units'
@@ -50,7 +51,7 @@ export async function boot(storage: Storage = localStorage): Promise<void> {
       await kvSet('listsMeta', metas)
       await kvSet('list:default', d)
     }
-    for (const m of metas) listData[m.id] = (await kvGet<ListData>(`list:${m.id}`)) ?? { markets: DEFAULT_MARKETS.map((x) => ({ ...x })), products: [], budget: '0', history: [] }
+    for (const m of metas) listData[m.id] = normalizeList((await kvGet<ListData>(`list:${m.id}`)) ?? { markets: DEFAULT_MARKETS.map((x) => ({ ...x })), products: [], budget: '0', history: [] }, m.createdAt)
     const merged = { ...DEFAULT_SETTINGS, ...(settings ?? {}), goals: { ...DEFAULT_SETTINGS.goals, ...(settings?.goals ?? {}) } }
     setHapticsEnabled(merged.haptics)
     setState({
@@ -106,7 +107,7 @@ export function setActiveList(id: string) {
 export function addList(name: string): string {
   const id = `l${Date.now()}`
   const meta: ListMeta = { id, name: name.trim() || 'Nova Lista', createdAt: Date.now() }
-  const d: ListData = { markets: DEFAULT_MARKETS.map((m) => ({ ...m })), products: [], budget: '0', history: [] }
+  const d: ListData = { markets: DEFAULT_MARKETS.map((m) => ({ ...m })), products: [], budget: '0', history: [], stores: [], purchaseDate: todayISO() }
   const lists = [...getState().lists, meta]
   setState({ lists, listData: { ...getState().listData, [id]: d }, activeListId: id })
   void enqueue(async () => {
@@ -142,6 +143,25 @@ export function updateList(id: string, fn: (d: ListData) => ListData) {
   setState({ listData: { ...getState().listData, [id]: fn(cur) } })
   persistList(id)
 }
+
+/* ---- mercados de compra e data da lista ---- */
+export function setPurchaseDate(listId: string, date: string) {
+  if (!isISODate(date)) return
+  updateList(listId, (d) => ({ ...d, purchaseDate: date }))
+}
+/** Cria (ou reaproveita, se o nome já existir) um mercado de compra. Retorna o id. */
+export function addListStore(listId: string, name: string): string | null {
+  let id: string | null = null
+  updateList(listId, (d) => {
+    const r = addStoreFn(d, name)
+    id = r.id
+    return r.data
+  })
+  return id
+}
+export const renameListStore = (listId: string, storeId: string, name: string) => updateList(listId, (d) => renameStoreFn(d, storeId, name))
+export const removeListStore = (listId: string, storeId: string) => updateList(listId, (d) => removeStoreFn(d, storeId))
+export const moveListItem = (listId: string, itemId: string, storeId: string | null) => updateList(listId, (d) => moveItemFn(d, itemId, storeId))
 
 export function trackFrequent(name: string, category: string) {
   const n = name.trim()

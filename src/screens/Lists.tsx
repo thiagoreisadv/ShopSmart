@@ -3,12 +3,13 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Page } from '@/components/Page'
 import { Badge, Button, Card, EmptyState, IconButton, MoneyInput, Progress, Segmented, SelectInput, TextArea, TextInput, Banner } from '@/components/ui'
 import { Icon } from '@/components/Icon'
-import { Sheet, ConfirmDialog } from '@/components/Sheet'
+import { Sheet, ConfirmDialog, ActionSheet, type ActionItem } from '@/components/Sheet'
 import { Money } from '@/components/AnimatedNumber'
 import { useAppState } from '@/store/store'
-import { addList, addListProduct, deleteList, finalizeFromList, renameList, setActiveList, updateList } from '@/store/actions'
+import { addList, addListProduct, addListStore, deleteList, finalizeFromList, moveListItem, removeListStore, renameList, renameListStore, setActiveList, setPurchaseDate, updateList } from '@/store/actions'
 import { toast, setPendingStartList } from '@/store/ui'
 import { CATEGORIES, categoryById } from '@/domain/categories'
+import { ANY_STORE, buildListExport, formatPurchaseDate, groupByStore, shareText, storeName, todayISO } from '@/domain/stores'
 import { compareMarkets } from '@/domain/compare'
 import { formatBRL, parseMoney, centsFromDigits, formatDecimal } from '@/lib/money'
 import { navigate, useRoute } from '@/router'
@@ -17,7 +18,7 @@ import { parseSize } from '@/lib/units'
 import { formatDate } from '@/lib/dates'
 import { parseBackup, importLegacyListFile } from '@/storage/backup'
 import { reloadFromDb } from '@/store/actions'
-import type { ListData, ListProduct } from '@/domain/types'
+import type { ListData, ListProduct, ListStore } from '@/domain/types'
 
 const SmartCapture = lazy(() => import('@/components/SmartCapture'))
 const ComparatorView = lazy(() => import('./more/Comparator'))
@@ -36,7 +37,7 @@ function ListsManager({ open, onClose }: { open: boolean; onClose: () => void })
   const exportList = () => {
     const d = listData[activeId]
     if (!d || !active) return
-    const blob = new Blob([JSON.stringify({ name: active.name, markets: d.markets, products: d.products, budget: d.budget, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify(buildListExport(active.name, d), null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = `shopsmart-${active.name.toLowerCase().replace(/\s+/g, '-')}.json`
@@ -100,7 +101,60 @@ function ListsManager({ open, onClose }: { open: boolean; onClose: () => void })
   )
 }
 
+function StoresSheet({ listId, open, onClose, onCreated }: { listId: string; open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
+  const data = useAppState((st) => st.listData[listId])
+  const [name, setName] = useState('')
+  const [editing, setEditing] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [del, setDel] = useState<ListStore | null>(null)
+  const stores = data?.stores ?? []
+  const countOf = (id: string) => (data?.products ?? []).filter((p) => p.storeId === id).length
+  const create = (e: React.FormEvent) => {
+    e.preventDefault()
+    const id = addListStore(listId, name)
+    if (id) {
+      onCreated(id)
+      setName('')
+    }
+  }
+  return (
+    <>
+      <Sheet open={open} onClose={onClose} title="Mercados da lista">
+        <div className="stack">
+          <p className="small muted">Escolha onde cada item será comprado. Remover um mercado não apaga os itens: eles voltam para “{ANY_STORE}”.</p>
+          <div className="stack-s">
+            {stores.length === 0 && <p className="small muted">Nenhum mercado ainda. Crie o primeiro abaixo (ex.: Panassi).</p>}
+            {stores.map((st) => (
+              <div key={st.id} className="card flat tight row-s">
+                {editing === st.id ? (
+                  <>
+                    <input className="input" autoFocus value={editName} aria-label="Novo nome do mercado" onChange={(e) => setEditName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (renameListStore(listId, st.id, editName), setEditing(null))} />
+                    <IconButton icon="Check" label="Salvar nome do mercado" onClick={() => { renameListStore(listId, st.id, editName); setEditing(null) }} />
+                  </>
+                ) : (
+                  <>
+                    <span className="grow item-name"><b>{st.name}</b><span className="xs muted" style={{ display: 'block' }}>{countOf(st.id)} {countOf(st.id) === 1 ? 'item' : 'itens'}</span></span>
+                    <IconButton size="sm" icon="Pencil" label={`Renomear ${st.name}`} onClick={() => { setEditing(st.id); setEditName(st.name) }} />
+                    <IconButton size="sm" icon="Trash2" label={`Remover mercado ${st.name}`} onClick={() => (countOf(st.id) ? setDel(st) : removeListStore(listId, st.id))} />
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+          <form className="row-s" onSubmit={create}>
+            <input className="input" placeholder="Novo mercado (ex.: Sakurada)" aria-label="Nome do novo mercado" value={name} onChange={(e) => setName(e.target.value)} />
+            <Button variant="primary" icon="Plus" type="submit" aria-label="Criar mercado" />
+          </form>
+        </div>
+      </Sheet>
+      <ConfirmDialog open={!!del} title="Remover mercado?" message={`Os ${del ? countOf(del.id) : 0} itens de “${del?.name}” NÃO serão apagados: passam para “${ANY_STORE}”.`} confirmLabel="Remover mercado" danger onCancel={() => setDel(null)} onConfirm={() => { if (del) removeListStore(listId, del.id); setDel(null) }} />
+    </>
+  )
+}
+
 function ItemEditSheet({ listId, item, open, onClose }: { listId: string; item: ListProduct | null; open: boolean; onClose: () => void }) {
+  const stores = useAppState((st) => st.listData[listId]?.stores ?? [])
+  const [storeId, setStoreId] = useState('')
   const [name, setName] = useState('')
   const [cat, setCat] = useState('geral')
   const [note, setNote] = useState('')
@@ -111,6 +165,7 @@ function ItemEditSheet({ listId, item, open, onClose }: { listId: string; item: 
     setName(item.name)
     setCat(item.category)
     setNote(item.note)
+    setStoreId(item.storeId ?? '')
     setSize(item.packSize ? `${item.packSize.unit === 'un' ? item.packSize.milli / 1000 + ' un' : item.packSize.milli >= 1000 ? item.packSize.milli / 1000 + (item.packSize.unit === 'kg' ? ' kg' : ' L') : item.packSize.milli + (item.packSize.unit === 'kg' ? ' g' : ' ml')}` : '')
   }
   if (!open && lastId) setLastId('')
@@ -119,12 +174,16 @@ function ItemEditSheet({ listId, item, open, onClose }: { listId: string; item: 
       <Button variant="primary" block onClick={() => {
         if (!item || !name.trim()) return
         const packSize = size.trim() ? parseSize(size) ?? undefined : undefined
-        updateList(listId, (d) => ({ ...d, products: d.products.map((p) => (p.id === item.id ? { ...p, name: name.trim(), category: cat, note, packSize } : p)) }))
+        updateList(listId, (d) => ({ ...d, products: d.products.map((p) => (p.id === item.id ? { ...p, name: name.trim(), category: cat, note, packSize, storeId: storeId || undefined } : p)) }))
         onClose()
       }}>Salvar</Button>
     }>
       <div className="stack">
         <TextInput label="Nome" value={name} onChange={(e) => setName(e.target.value)} />
+        <SelectInput label="Mercado onde vou comprar" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+          <option value="">{ANY_STORE}</option>
+          {stores.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+        </SelectInput>
         <SelectInput label="Categoria" value={cat} onChange={(e) => setCat(e.target.value)}>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</SelectInput>
         <TextInput label="Embalagem (opcional)" value={size} onChange={(e) => setSize(e.target.value)} placeholder="Ex.: 5 kg, 900 ml" hint="Permite comparar o preço por kg/L entre mercados." />
         <TextArea label="Observação" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Marca, tipo, detalhe…" />
@@ -151,6 +210,9 @@ export default function Lists() {
   const [scan, setScan] = useState(false)
   const [finOpen, setFinOpen] = useState(false)
   const [marketDel, setMarketDel] = useState<string | null>(null)
+  const [storesOpen, setStoresOpen] = useState(false)
+  const [moving, setMoving] = useState<ListProduct | null>(null)
+  const [addStoreId, setAddStoreId] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const list = lists.find((l) => l.id === activeId)
 
@@ -159,16 +221,10 @@ export default function Lists() {
   const bestTotal = cmp?.winner?.totalCents ?? cmp?.cheapestPartial?.totalCents ?? 0
   const pct = budgetCents ? (bestTotal / budgetCents) * 100 : 0
   const sorted = useMemo(() => [...(data?.products ?? [])].sort((a, b) => (a.isEssential === b.isEssential ? 0 : a.isEssential ? -1 : 1)), [data?.products])
-  const pending = sorted.filter((p) => !p.inCart)
   const inCart = sorted.filter((p) => p.inCart)
-  const groups = useMemo(() => {
-    const g = new Map<string, ListProduct[]>()
-    for (const p of pending) {
-      const id = categoryById(p.category).id
-      g.set(id, [...(g.get(id) ?? []), p])
-    }
-    return CATEGORIES.map((c) => ({ c, items: g.get(c.id) ?? [] })).filter((x) => x.items.length)
-  }, [pending])
+  const storeGroups = useMemo(() => (data ? groupByStore(data) : []), [data])
+  const stores: ListStore[] = data?.stores ?? []
+  const hasStores = stores.length > 0
   const suggestions = useMemo(() => {
     const names = new Set((data?.products ?? []).map((p) => p.name.trim().toLowerCase()))
     return Object.values(frequent).filter((f) => !names.has(f.name.trim().toLowerCase())).sort((a, b) => b.count - a.count).slice(0, 8)
@@ -186,36 +242,19 @@ export default function Lists() {
   }
 
   const share = () => {
-    let msg = '🛒 *Minha Lista de Compras - ShopSmart* 🛒\n\n'
-    if (data.products.length) {
-      msg += '*📝 Itens:*\n'
-      for (const p of data.products) {
-        msg += `- ${p.quantity}x ${p.name}`
-        if (p.inCart) msg += ' ✅ (No Carrinho)'
-        if (view === 'prices' && cmp?.winner) {
-          const pr = p.prices[cmp.winner.market.id]
-          if (pr) msg += ` (R$ ${pr})`
-        }
-        msg += '\n'
-      }
-      msg += '\n'
-    } else msg += 'A lista está vazia.\n\n'
-    if (cmp && cmp.results.some((r) => r.totalCents > 0)) {
-      msg += '*💰 Resumo dos Valores:*\n'
-      for (const r of cmp.results) msg += `${cmp.winner?.market.id === r.market.id ? '🏆 ' : '🏬 '}${r.market.name}: ${formatBRL(r.totalCents)}${r.complete ? '' : ' (faltam preços)'}\n`
-    }
+    const msg = shareText(list.name, data, { withPrices: view === 'prices' })
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank')
   }
 
   const submitAdd = (e: React.FormEvent) => {
     e.preventDefault()
     if (!text.trim()) return
-    addListProduct(activeId, text)
+    addListProduct(activeId, text, 'geral', addStoreId ? { storeId: addStoreId } : {})
     setText('')
   }
 
   const onScanned = (p: { name: string; category: string; barcode: string; size?: { milli: number; unit: 'un' | 'kg' | 'l' } }) => {
-    addListProduct(activeId, p.name, p.category, { barcode: p.barcode || undefined, packSize: p.size })
+    addListProduct(activeId, p.name, p.category, { barcode: p.barcode || undefined, packSize: p.size, ...(addStoreId ? { storeId: addStoreId } : {}) })
     toast(`“${p.name}” adicionado à lista`, 'success')
   }
 
@@ -246,6 +285,16 @@ export default function Lists() {
         </div>
       </div>
 
+      <div className="row-s wrap">
+        <label className="chip date-chip" title="Data da compra">
+          <Icon name="CalendarDays" />
+          <span>Compra: {data.purchaseDate === todayISO() ? 'hoje' : formatPurchaseDate(data.purchaseDate ?? todayISO())}</span>
+          <input type="date" aria-label="Data da compra" value={data.purchaseDate ?? todayISO()} onChange={(e) => e.target.value && setPurchaseDate(activeId, e.target.value)} />
+        </label>
+        {data.purchaseDate !== todayISO() && <button className="chip" onClick={() => setPurchaseDate(activeId, todayISO())}>Hoje</button>}
+        <button className="chip" onClick={() => setStoresOpen(true)}><Icon name="Store" /> Mercados{hasStores ? ` (${stores.length})` : ''}</button>
+      </div>
+
       {view !== 'compare' && (
         <>
       <section className="hero" aria-label="Resumo da lista">
@@ -270,10 +319,20 @@ export default function Lists() {
         <IconButton icon="ScanBarcode" label="Adicionar por código de barras" onClick={() => setScan(true)} style={{ border: '1px solid var(--border-strong)', flex: 'none' }} />
         <Button variant="primary" type="submit" icon="Plus" aria-label="Adicionar" style={{ flex: 'none' }} />
       </form>
+      {view === 'list' && (
+        <div className="row-s">
+          <label className="small muted" htmlFor="add-store" style={{ flex: 'none' }}>Mercado do item</label>
+          <select id="add-store" className="select" style={{ minHeight: 40, padding: '6px 10px', fontSize: 15 }} value={stores.some((st) => st.id === addStoreId) ? addStoreId : ''} onChange={(e) => (e.target.value === '__new__' ? setStoresOpen(true) : setAddStoreId(e.target.value))}>
+            <option value="">{ANY_STORE}</option>
+            {stores.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+            <option value="__new__">+ Novo mercado…</option>
+          </select>
+        </div>
+      )}
       {suggestions.length > 0 && (
         <div className="row-s" style={{ overflowX: 'auto', paddingBottom: 2 }} aria-label="Itens frequentes">
           {suggestions.map((s) => (
-            <button key={s.name} className="chip" style={{ flex: 'none' }} onClick={() => addListProduct(activeId, s.name, s.category)}><Icon name="Plus" /> {s.name}</button>
+            <button key={s.name} className="chip" style={{ flex: 'none' }} onClick={() => addListProduct(activeId, s.name, s.category, addStoreId ? { storeId: addStoreId } : {})}><Icon name="Plus" /> {s.name}</button>
           ))}
         </div>
       )}
@@ -284,20 +343,35 @@ export default function Lists() {
       {view === 'list' ? (
         <>
           {data.products.length === 0 && <EmptyState icon="ListChecks" title="Sua lista está vazia" text="Adicione itens acima. Os que você usa com frequência aparecem como atalhos." />}
-          {groups.map(({ c, items }) => {
-            const open = !collapsed.has(c.id)
+          {storeGroups.map((g) => {
+            const open = !collapsed.has(g.key)
+            const single = !hasStores // sem mercados: um único bloco, como antes
             return (
-              <Card key={c.id} tight>
-                <button className="row between list-btn" style={{ minHeight: 44 }} aria-expanded={open} onClick={() => setCollapsed((s) => { const n = new Set(s); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n })}>
-                  <span className="row-s"><span className="avatar primary" style={{ width: 32, height: 32, borderRadius: 10 }}><Icon name={c.icon} size={16} /></span><b>{c.label}</b><Badge>{items.length}</Badge></span>
-                  <motion.span animate={{ rotate: open ? 0 : -90 }}><Icon name="ChevronDown" size={18} /></motion.span>
-                </button>
+              <Card key={g.key} tight>
+                {!single && (
+                  <button className="row between list-btn store-head" aria-expanded={open} onClick={() => setCollapsed((st) => { const n = new Set(st); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n })}>
+                    <span className="row-s" style={{ minWidth: 0 }}><Icon name="Store" size={18} /><b className="item-name">{g.name}</b></span>
+                    <span className="row-s" style={{ flex: 'none' }}>
+                      <span className={`small ${g.pending.length ? 'bold' : 'muted'}`}>{g.pending.length ? `faltam ${g.pending.length}` : 'tudo comprado'}</span>
+                      <motion.span animate={{ rotate: open ? 0 : -90 }} style={{ display: 'inline-flex' }}><Icon name="ChevronDown" size={18} /></motion.span>
+                    </span>
+                  </button>
+                )}
                 <AnimatePresence initial={false}>
-                  {open && (
+                  {(open || single) && (
                     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden' }}>
                       <div className="list">
                         <AnimatePresence initial={false}>
-                          {items.map((p) => <ListRow key={p.id} p={p} onToggle={() => patch(p.id, { inCart: !p.inCart })} onStar={() => patch(p.id, { isEssential: !p.isEssential })} onQty={(d) => patch(p.id, { quantity: Math.max(1, p.quantity + d) })} onEdit={() => setEdit(p)} onRemove={() => remove(p)} />)}
+                          {g.pending.map((p, i) => {
+                            const cat = categoryById(p.category)
+                            const newCat = i === 0 || categoryById(g.pending[i - 1].category).id !== cat.id
+                            return (
+                              <div key={p.id}>
+                                {newCat && <div className="cat-label xs muted"><Icon name={cat.icon} size={13} /> {cat.label}</div>}
+                                <ListRow p={p} storeLabel={storeName(data, p.storeId)} onToggle={() => patch(p.id, { inCart: !p.inCart })} onStar={() => patch(p.id, { isEssential: !p.isEssential })} onQty={(d) => patch(p.id, { quantity: Math.max(1, p.quantity + d) })} onEdit={() => setEdit(p)} onRemove={() => remove(p)} onMove={() => setMoving(p)} />
+                              </div>
+                            )
+                          })}
                         </AnimatePresence>
                       </div>
                     </motion.div>
@@ -311,7 +385,7 @@ export default function Lists() {
               <h3 className="section-title" style={{ margin: '4px 0' }}>No carrinho ({inCart.length})</h3>
               <div className="list">
                 <AnimatePresence initial={false}>
-                  {inCart.map((p) => <ListRow key={p.id} p={p} onToggle={() => patch(p.id, { inCart: !p.inCart })} onStar={() => patch(p.id, { isEssential: !p.isEssential })} onQty={(d) => patch(p.id, { quantity: Math.max(1, p.quantity + d) })} onEdit={() => setEdit(p)} onRemove={() => remove(p)} />)}
+                  {inCart.map((p) => <ListRow key={p.id} p={p} storeLabel={storeName(data, p.storeId)} onToggle={() => patch(p.id, { inCart: !p.inCart })} onStar={() => patch(p.id, { isEssential: !p.isEssential })} onQty={(d) => patch(p.id, { quantity: Math.max(1, p.quantity + d) })} onEdit={() => setEdit(p)} onRemove={() => remove(p)} onMove={() => setMoving(p)} />)}
                 </AnimatePresence>
               </div>
             </Card>
@@ -331,6 +405,13 @@ export default function Lists() {
       )}
 
       <ListsManager open={mgr} onClose={() => setMgr(false)} />
+      <StoresSheet listId={activeId} open={storesOpen} onClose={() => setStoresOpen(false)} onCreated={(id) => setAddStoreId(id)} />
+      <ActionSheet
+        open={!!moving}
+        onClose={() => setMoving(null)}
+        title={moving ? `Mover para…` : ''}
+        actions={moving ? ([{ label: ANY_STORE, icon: 'Store', detail: !moving.storeId ? 'mercado atual' : undefined, run: () => moveListItem(activeId, moving.id, null) }, ...stores.map((st): ActionItem => ({ label: st.name, icon: 'Store', detail: moving.storeId === st.id ? 'mercado atual' : undefined, run: () => { moveListItem(activeId, moving.id, st.id); toast(`“${moving.name}” → ${st.name}`, 'success') } }))] as ActionItem[]) : []}
+      />
       <ItemEditSheet listId={activeId} item={edit} open={!!edit} onClose={() => setEdit(null)} />
       <Suspense fallback={null}>{scan && <SmartCapture mode="list" onListProduct={onScanned} onClose={() => setScan(false)} />}</Suspense>
 
@@ -379,23 +460,28 @@ function BudgetEditor({ value, onSave }: { value: number; onSave: (c: number) =>
   )
 }
 
-function ListRow({ p, onToggle, onStar, onQty, onEdit, onRemove }: { p: ListProduct; onToggle: () => void; onStar: () => void; onQty: (d: number) => void; onEdit: () => void; onRemove: () => void }) {
+function ListRow({ p, storeLabel, onToggle, onStar, onQty, onEdit, onRemove, onMove }: { p: ListProduct; storeLabel: string; onToggle: () => void; onStar: () => void; onQty: (d: number) => void; onEdit: () => void; onRemove: () => void; onMove: () => void }) {
   return (
-    <motion.div layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ type: 'spring', stiffness: 420, damping: 36 }} className="list-item">
-      <button onClick={onToggle} role="checkbox" aria-checked={p.inCart} aria-label={`${p.inCart ? 'Desmarcar' : 'Marcar'} ${p.name}`} style={{ width: 28, height: 28, borderRadius: 9, border: `2px solid ${p.inCart ? 'var(--primary)' : 'var(--border-strong)'}`, background: p.inCart ? 'var(--primary)' : 'transparent', display: 'grid', placeItems: 'center', color: '#fff', flex: 'none' }}>
+    <motion.div layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.16 }} className="list-item item-row">
+      <button className="item-check" onClick={onToggle} role="checkbox" aria-checked={p.inCart} aria-label={`${p.inCart ? 'Desmarcar' : 'Marcar'} ${p.name}`} style={{ borderColor: p.inCart ? 'var(--primary)' : 'var(--border-strong)', background: p.inCart ? 'var(--primary)' : 'transparent' }}>
         {p.inCart && <Icon name="Check" size={16} />}
       </button>
-      <button className="grow list-btn" style={{ minWidth: 0 }} onClick={onEdit} aria-label={`Editar ${p.name}`}>
-        <div className="bold ellipsis" style={p.inCart ? { textDecoration: 'line-through', opacity: 0.55 } : undefined}>{p.name}</div>
-        {p.note && <div className="xs muted ellipsis">{p.note}</div>}
+      <button className="item-main list-btn" onClick={onEdit} aria-label={`Editar ${p.name}`}>
+        <div className="item-name bold" style={p.inCart ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>{p.name}</div>
+        {p.note && <div className="item-name xs muted">{p.note}</div>}
       </button>
-      <IconButton size="sm" icon="Star" label={p.isEssential ? `Remover ${p.name} dos essenciais` : `Marcar ${p.name} como essencial`} onClick={onStar} style={p.isEssential ? { color: 'var(--warn)' } : undefined} aria-pressed={p.isEssential} />
-      <div className="stepper">
-        <button aria-label={`Diminuir ${p.name}`} onClick={() => onQty(-1)}><Icon name="Minus" /></button>
-        <span className="q num">{p.quantity}</span>
-        <button aria-label={`Aumentar ${p.name}`} onClick={() => onQty(1)}><Icon name="Plus" /></button>
+      <div className="item-ctrls">
+        <button className={`store-chip ${p.storeId ? 'set' : ''}`} onClick={onMove} aria-label={`Mover ${p.name} para outro mercado. Mercado atual: ${storeLabel}`}>
+          <Icon name="Store" size={14} /> <span>{storeLabel}</span> <Icon name="ChevronDown" size={14} />
+        </button>
+        <IconButton size="sm" icon="Star" label={p.isEssential ? `Remover ${p.name} dos essenciais` : `Marcar ${p.name} como essencial`} onClick={onStar} style={p.isEssential ? { color: 'var(--warn)' } : undefined} aria-pressed={p.isEssential} />
+        <div className="stepper sm">
+          <button aria-label={`Diminuir ${p.name}`} onClick={() => onQty(-1)}><Icon name="Minus" /></button>
+          <span className="q num">{p.quantity}</span>
+          <button aria-label={`Aumentar ${p.name}`} onClick={() => onQty(1)}><Icon name="Plus" /></button>
+        </div>
+        <IconButton size="sm" icon="Trash2" label={`Remover ${p.name}`} onClick={onRemove} />
       </div>
-      <IconButton size="sm" icon="Trash2" label={`Remover ${p.name}`} onClick={onRemove} />
     </motion.div>
   )
 }

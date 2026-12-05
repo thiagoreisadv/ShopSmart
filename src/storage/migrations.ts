@@ -5,6 +5,7 @@ import { SCHEMA_VERSION, DEFAULT_SETTINGS } from '@/domain/types'
 import type { FrequentItem, ListData, ListMeta, Product, Purchase, Settings, Supermarket } from '@/domain/types'
 import { parseMoney } from '@/lib/money'
 import { normalizeText } from '@/lib/id'
+import { normalizeList } from '@/domain/stores'
 
 export interface MetaRecord {
   schemaVersion: number
@@ -136,7 +137,25 @@ export const MIGRATIONS: Migration[] = [
       if (!s) await kvSet('settings', DEFAULT_SETTINGS)
     },
   },
+  {
+    id: 3,
+    name: 'listas-com-mercados-e-data-da-compra',
+    async run() {
+      await addStoresAndDateToLists()
+    },
+  },
 ]
+
+/** Listas ganham data da compra e mercados de compra. Só preenche o que falta; nada é removido nem alterado. */
+async function addStoresAndDateToLists(): Promise<void> {
+  const metas = (await kvGet<ListMeta[]>('listsMeta')) ?? []
+  for (const m of metas) {
+    const d = await kvGet<ListData>(`list:${m.id}`)
+    if (!d) continue
+    const n = normalizeList(d, m.createdAt)
+    if (JSON.stringify(n) !== JSON.stringify(d)) await kvSet(`list:${m.id}`, n)
+  }
+}
 
 export async function runMigrations(storage: Storage, migrations: Migration[] = MIGRATIONS): Promise<{ ran: number[] }> {
   const meta = (await kvGet<MetaRecord>('meta')) ?? { schemaVersion: 0, applied: [] }

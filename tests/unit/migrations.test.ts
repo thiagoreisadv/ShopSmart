@@ -13,7 +13,7 @@ describe('migração da v1 (localStorage → IndexedDB)', () => {
   it('importa listas, produtos, mercados, orçamento e histórico', async () => {
     seedV1()
     const r = await runMigrations(localStorage)
-    expect(r.ran).toEqual([1, 2])
+    expect(r.ran).toEqual([1, 2, 3])
     const metas = (await kvGet<ListMeta[]>('listsMeta'))!
     expect(metas.map((m) => m.id)).toEqual(['default', 'l1700000000001'])
     const d = (await kvGet<ListData>('list:default'))!
@@ -82,7 +82,7 @@ describe('migração da v1 (localStorage → IndexedDB)', () => {
 
   it('usuário novo (sem dados): migra sem erros', async () => {
     const r = await runMigrations(localStorage)
-    expect(r.ran).toEqual([1, 2])
+    expect(r.ran).toEqual([1, 2, 3])
     expect(await kvGet('listsMeta')).toBeUndefined()
     expect(await getAll('purchases')).toHaveLength(0)
   })
@@ -91,7 +91,7 @@ describe('migração da v1 (localStorage → IndexedDB)', () => {
     seedV1()
     localStorage.setItem('shopsmart_list_default_products', '{quebrado')
     const r = await runMigrations(localStorage)
-    expect(r.ran).toEqual([1, 2])
+    expect(r.ran).toEqual([1, 2, 3])
     expect(((await kvGet<ListData>('list:default'))!).products).toEqual([])
   })
 
@@ -108,7 +108,7 @@ describe('migração da v1 (localStorage → IndexedDB)', () => {
     seedV1()
     await runMigrations(localStorage)
     const { listLogicalBackups } = await import('@/storage/backup')
-    const extra = { id: 3, name: 'teste', async run() {} }
+    const extra = { id: 99, name: 'teste', async run() {} }
     await runMigrations(localStorage, [extra])
     const b = await listLogicalBackups()
     expect(b.some((x) => x.reason.startsWith('antes-migrar'))).toBe(true)

@@ -30,6 +30,13 @@ export interface ListProduct {
   barcode?: string
   /** tamanho da embalagem para comparar preço por kg/L */
   packSize?: { milli: number; unit: PriceUnit }
+  /** mercado onde o item será comprado (ListStore.id); ausente = "Qualquer mercado". Não tem relação com os preços por mercado. */
+  storeId?: string
+}
+/** Mercado de COMPRA dentro de uma lista (agrupa itens). Diferente de ListMarket, que guarda preços para comparação. */
+export interface ListStore {
+  id: string
+  name: string
 }
 export interface LegacyHistoryEntry {
   id: string
@@ -44,6 +51,10 @@ export interface ListData {
   products: ListProduct[]
   budget: string
   history: LegacyHistoryEntry[]
+  /** mercados de compra da lista (ordem = ordem de exibição) */
+  stores?: ListStore[]
+  /** data da compra, AAAA-MM-DD (data local) */
+  purchaseDate?: string
 }
 
 /* ---------- Catálogo pessoal ---------- */
@@ -177,4 +188,4 @@ export interface FrequentItem {
   count: number
 }
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3

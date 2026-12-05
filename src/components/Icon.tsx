@@ -5,7 +5,7 @@ import {
   Calculator, Fuel, History, TrendingUp, TrendingDown, ArrowUp, ArrowDown, Settings, Database, Info, TriangleAlert,
   CircleAlert, Flashlight, FlashlightOff, Image, Undo2, Search, Tag, Percent, Receipt, Target, PiggyBank,
   ChartColumn, ChartLine, Smartphone, WifiOff, RefreshCw, Save, Lock, Layers, Scale, Navigation, FileText,
-  ArrowLeft, CircleCheck, Clock, ShieldCheck, Crop, Zap, LoaderCircle, Banknote, CreditCard, Star, Bell,
+  CalendarDays, ArrowLeft, CircleCheck, Clock, ShieldCheck, Crop, Zap, LoaderCircle, Banknote, CreditCard, Star, Bell,
   type LucideProps,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
@@ -17,7 +17,7 @@ const MAP = {
   Calculator, Fuel, History, TrendingUp, TrendingDown, ArrowUp, ArrowDown, Settings, Database, Info, TriangleAlert,
   CircleAlert, Flashlight, FlashlightOff, Image, Undo2, Search, Tag, Percent, Receipt, Target, PiggyBank,
   ChartColumn, ChartLine, Smartphone, WifiOff, RefreshCw, Save, Lock, Layers, Scale, Navigation, FileText,
-  ArrowLeft, CircleCheck, Clock, ShieldCheck, Crop, Zap, LoaderCircle, Banknote, CreditCard, Star, Bell,
+  CalendarDays, ArrowLeft, CircleCheck, Clock, ShieldCheck, Crop, Zap, LoaderCircle, Banknote, CreditCard, Star, Bell,
 } satisfies Record<string, ComponentType<LucideProps>>
 
 export type IconName = keyof typeof MAP

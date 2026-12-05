@@ -22,8 +22,14 @@ test.describe('listas (funcionalidades da v1 preservadas e modernizadas)', () =>
     await expect(page.locator('.list-item').getByText('Picanha', { exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Desfazer' }).click()
     await expect(page.locator('.list-item').getByText('Picanha', { exact: true })).toBeVisible()
-    // recolher a categoria
-    await page.getByRole('button', { name: /Outros/ }).first().click()
+    // mercados: agrupar e recolher o grupo
+    await page.getByRole('button', { name: /Mercados/ }).first().click()
+    const sheet = page.getByRole('dialog', { name: 'Mercados da lista' })
+    await sheet.getByLabel('Nome do novo mercado').fill('Panassi')
+    await sheet.getByRole('button', { name: 'Criar mercado' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.store-head', { hasText: 'Qualquer mercado' })).toContainText('faltam')
+    await page.locator('.store-head', { hasText: 'Qualquer mercado' }).click()
     await expect(page.locator('.list-item').getByText('Picanha', { exact: true })).toBeHidden()
   })
 

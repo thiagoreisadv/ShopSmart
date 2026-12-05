@@ -131,8 +131,8 @@ function CartRow({ item, onEdit }: { item: CartItem; onEdit: (i: CartItem) => vo
       >
         <div className="cart-item">
           <button className="list-btn" style={{ minWidth: 0 }} onClick={() => onEdit(item)} aria-label={`Editar ${item.name}`}>
-            <div className="bold ellipsis">{item.name}</div>
-            <div className="xs muted ellipsis">
+            <div className="bold item-name">{item.name}</div>
+            <div className="xs muted item-name">
               {formatBRL(item.unitPriceCents)}/{item.priceUnit === 'l' ? 'L' : item.priceUnit}
               {item.bundle ? ` · ${item.bundle.qty} por ${formatBRL(item.bundle.totalCents)}` : ''}
               {item.discountCents ? ` · −${formatBRL(item.discountCents)}` : ''}
