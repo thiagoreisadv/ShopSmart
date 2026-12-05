@@ -13,6 +13,7 @@ export default function GeminiSection() {
   const [value, setValue] = useState('')
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
+  const [hidden, setHidden] = useState(false)
 
   const refresh = async () => {
     const k = await getGeminiKey()
@@ -72,7 +73,8 @@ export default function GeminiSection() {
       {saved && persisted === false && <p className="xs muted">Dica: instale o app na tela inicial para o navegador não apagar a chave por falta de uso.</p>}
       <div className="field">
         <label htmlFor="gemini-key">{saved ? 'Trocar a chave' : 'Chave da API do Gemini'}</label>
-        <input id="gemini-key" className="input" type="password" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Cole a chave aqui (uma única vez)" value={value} onChange={(e) => { setValue(e.target.value); setStatus({ kind: 'idle' }) }} />
+        <input id="gemini-key" className="input" type={hidden ? 'password' : 'text'} inputMode="text" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Cole a chave aqui (uma única vez)" value={value} onChange={(e) => { setValue(e.target.value); setStatus({ kind: 'idle' }) }} />
+        <button type="button" className="xs link" style={{ alignSelf: 'flex-start' }} onClick={() => setHidden((h) => !h)}>{hidden ? 'Mostrar o texto' : 'Ocultar o texto'}</button>
         <span className="hint">Crie uma chave gratuita em aistudio.google.com/apikey. Se puder, restrinja-a à “Generative Language API”.</span>
       </div>
       <div className="row-s wrap">
