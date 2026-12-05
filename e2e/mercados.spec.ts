@@ -82,9 +82,11 @@ test.describe('mercados dentro da lista (360 px)', () => {
     await sheet.getByRole('button', { name: 'Remover mercado Mix Centro' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remover mercado' }).click()
     await page.keyboard.press('Escape')
-    await expect(grupo(page, 'Qualquer mercado')).toContainText('Café')
-    await expect(grupo(page, 'Qualquer mercado')).toContainText('Açúcar')
-    await expect(page.locator('.store-head', { hasText: 'Mix' })).toHaveCount(0)
+    // sem mercados, a lista volta ao formato simples, com todos os itens preservados
+    await expect(page.locator('.item-row', { hasText: 'Café' })).toHaveCount(1)
+    await expect(page.locator('.item-row', { hasText: 'Açúcar' })).toHaveCount(1)
+    await expect(page.locator('.store-head')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Mover Café para outro mercado. Mercado atual: Qualquer mercado/ })).toBeVisible()
   })
 
   test('nomes MUITO longos aparecem inteiros, sem cortar, em 360 px (pendentes e comprados)', async ({ page }) => {
@@ -95,6 +97,7 @@ test.describe('mercados dentro da lista (360 px)', () => {
     await page.getByRole('checkbox', { name: new RegExp('Marcar ' + NOME_GIGANTE_2.slice(0, 20)) }).click() // este vira "comprado"
     const checkOverflow = async (nome: string) => {
       const row = page.locator('.item-row', { hasText: nome })
+      await expect(row).toHaveCount(1) // espera a animação de saída terminar
       await expect(row).toBeVisible()
       const name = row.locator('.item-name').first()
       await expect(name).toHaveText(nome) // texto completo no DOM
@@ -203,6 +206,8 @@ test.describe('mercados dentro da lista (360 px)', () => {
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: /Mover Arroz para outro mercado/ }).click()
     await page.getByRole('dialog', { name: 'Mover para…' }).getByRole('button', { name: /Sakurada/ }).click()
+    await expect(grupo(page, 'Sakurada')).toContainText('Arroz')
+    await page.waitForTimeout(400) // deixa a gravação local terminar antes de recarregar
     await page.reload()
     await expect(grupo(page, 'Sakurada')).toContainText('Arroz')
     await context.setOffline(false)
