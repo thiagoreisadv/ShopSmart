@@ -162,7 +162,7 @@ export default function PasteListSheet({ listId, open, onClose }: { listId: stri
                     {r.include && <Icon name="Check" size={16} />}
                   </button>
                   <div className="grow" style={{ minWidth: 0 }}>
-                    <AutoText value={r.name} label={`Nome do item ${r.raw}`} onChange={(v) => patch(r.id, { name: v })} />
+                    <AutoText value={r.name} label={`Nome do item ${r.name}`} onChange={(v) => patch(r.id, { name: v })} />
                   </div>
                 </div>
                 <div className="paste-ctrls">

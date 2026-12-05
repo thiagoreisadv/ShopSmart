@@ -303,7 +303,8 @@ export function parsePastedList(text: string, ctx: PasteContext): PasteResult {
       GREETING.test(line) ||
       TITLE_WORDS.test(core) && !hasQty ||
       (/[!?]\s*$/.test(line) && words.length >= 3) ||
-      words.length >= 9 ||
+      (words.length >= 9 && (!hasKnown || /[.!?]$/.test(line))) ||
+      words.length >= 16 ||
       (!hasKnown && !hasQty && words.length >= 4)
     if (isNote) {
       notes.push({ text: line, raw: rawLine })

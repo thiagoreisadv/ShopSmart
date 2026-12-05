@@ -104,6 +104,21 @@ describe('Colar lista — observações e recados', () => {
   })
 })
 
+describe('Colar lista — nomes longos', () => {
+  it('nome de produto longo (sem pontuação de frase) continua sendo produto', () => {
+    const nome = 'Detergente Líquido Neutro Concentrado Biodegradável Ypê Aloe Vera Frasco 500 ml Leve Mais Pague Menos'
+    const r = parsePastedList(nome, ctx())
+    expect(r.items).toHaveLength(1)
+    expect(r.notes).toHaveLength(0)
+    expect(r.items[0].name).toBe(nome)
+  })
+  it('frase longa de conversa vira recado', () => {
+    const r = parsePastedList('Pessoal, vou passar no mercado depois do trabalho então me avisem até as cinco se faltar alguma coisa.', ctx())
+    expect(r.items).toHaveLength(0)
+    expect(r.notes).toHaveLength(1)
+  })
+})
+
 describe('Colar lista — mercados', () => {
   it('título coloca os itens seguintes no mercado; sem mercado = Qualquer mercado', () => {
     const r = parsePastedList('arroz\nPanassi:\nfeijão\nleite\nSakurada\npão', ctx())
