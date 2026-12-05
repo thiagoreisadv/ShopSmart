@@ -69,7 +69,7 @@ test.describe('Gemini nas configurações', () => {
     await expect(page.locator('body')).not.toContainText(KEY)
     expect(await page.getByLabel(/Trocar a chave/).inputValue()).toBe('') // campo limpo depois de salvar
     await page.getByRole('button', { name: 'Testar' }).click()
-    await expect(page.getByText(/Funcionando\. Modelo: gemini-2\.5-flash/)).toBeVisible()
+    await expect(page.getByText(/Funcionando\. Modelo: gemini-flash-latest/)).toBeVisible()
     // chave só no cabeçalho, nunca na URL
     expect(seen.length).toBeGreaterThan(0)
     for (const s of seen) {
@@ -84,11 +84,11 @@ test.describe('Gemini nas configurações', () => {
     await mockGemini(page, '403')
     await salvarChave(page)
     await page.getByRole('button', { name: 'Testar' }).click()
-    await expect(page.getByText(/Não funcionou: chave recusada pelo Google/)).toBeVisible()
+    await expect(page.getByText(/Não funcionou: chave recusada pelo Google\. \(etapa: chamada de teste · HTTP 403/)).toBeVisible()
     await page.unrouteAll()
     await mockGemini(page, 'offline')
     await page.getByRole('button', { name: 'Testar' }).click()
-    await expect(page.getByText(/Não funcionou: sem conexão com o Gemini/)).toBeVisible()
+    await expect(page.getByText(/Não funcionou: sem conexão com o Gemini\. \(etapa: chamada de teste/)).toBeVisible()
   })
 
   test('chave colada com aspas, quebra de linha e prefixo "key=" é aceita e guardada limpa', async ({ page }) => {

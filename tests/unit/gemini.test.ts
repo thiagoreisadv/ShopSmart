@@ -150,14 +150,28 @@ describe('Gemini — modelo e cliente', () => {
     })
     const deps = defaultGeminiDeps({ fetch: f as never })
     const r = await testKey(KEY, deps)
-    expect(r.model).toBe('gemini-2.5-flash')
-    expect(calls.length).toBeGreaterThanOrEqual(2)
+    expect(r.model).toBe('gemini-flash-latest') // 1 chamada só: tenta o alias direto
+    expect(calls).toHaveLength(1)
     for (const c of calls) {
       expect(c.url).not.toContain(KEY)
       expect(c.url).not.toMatch(/[?&]key=/)
       expect(c.headers['x-goog-api-key']).toBe(KEY)
       expect(c.body ?? '').not.toContain(KEY)
     }
+  })
+  it('teste da chave: se o alias não existe, lista os modelos e usa o Flash estável; erro diz a etapa e o HTTP', async () => {
+    let n = 0
+    const f = vi.fn(async (url: string) => {
+      if (String(url).includes('gemini-flash-latest:generateContent')) return json({ error: { status: 'NOT_FOUND', message: 'x' } }, 404)
+      return String(url).includes('generateContent') ? (n++, json(wrap({ ok: true }))) : json(modelsOk)
+    })
+    expect((await testKey(KEY, defaultGeminiDeps({ fetch: f as never }))).model).toBe('gemini-2.5-flash')
+    expect(n).toBe(1)
+    const bad = defaultGeminiDeps({ fetch: (async () => json({ error: { status: 'PERMISSION_DENIED', message: 'x' } }, 403)) as never })
+    const e = (await testKey(KEY, bad).catch((x) => x)) as GeminiError
+    expect(e).toMatchObject({ kind: 'auth', status: 403, step: 'chamada de teste' })
+    const slow = defaultGeminiDeps({ timeoutMs: 20, fetch: ((_u: string, init: RequestInit) => new Promise((_, rej) => init.signal?.addEventListener('abort', () => rej(new Error('abort'))))) as never })
+    expect(await testKey(KEY, slow).catch((x) => x)).toMatchObject({ kind: 'timeout', step: 'chamada de teste' })
   })
   it('modelo descoberto fica em cache (não consulta a lista toda vez)', async () => {
     const f = vi.fn(async () => json(modelsOk))

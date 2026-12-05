@@ -8,6 +8,8 @@ export const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta'
 
 export type GeminiErrorKind = 'auth' | 'quota' | 'network' | 'timeout' | 'model' | 'bad-response' | 'blocked' | 'unknown'
 export class GeminiError extends Error {
+  /** etapa em que falhou (só no teste da chave) */
+  step?: string
   constructor(public kind: GeminiErrorKind, message: string, public status?: number) {
     super(message)
   }
@@ -144,9 +146,38 @@ export async function generateJson(key: string, model: string, o: GenerateOpts, 
   }
 }
 
-/** Teste da chave: lista os modelos e faz uma chamada mínima. */
-export async function testKey(key: string, deps = defaultGeminiDeps()): Promise<{ model: string }> {
-  const model = await resolveModel(key, deps, { force: true })
-  await generateJson(key, model, { system: 'Responda apenas com o JSON {"ok":true}.', user: 'teste', maxOutputTokens: 32 }, deps)
-  return { model }
+export interface TestReport {
+  model: string
+  ms: number
+}
+
+/**
+ * Teste da chave, em poucas etapas e com prazo curto. Tenta direto o alias "gemini-flash-latest" (1 chamada);
+ * só lista os modelos se ele não existir para a chave. Em caso de erro, GeminiError.step diz onde parou.
+ */
+export async function testKey(key: string, deps = defaultGeminiDeps({ timeoutMs: 15_000 })): Promise<TestReport> {
+  const t0 = deps.now()
+  const tag = (e: unknown, step: string): never => {
+    if (e instanceof GeminiError) e.step = step
+    throw e
+  }
+  const ping = (model: string) => generateJson(key, model, { system: 'Responda apenas com o JSON {"ok":true}.', user: 'teste', maxOutputTokens: 32 }, deps)
+  let model = 'gemini-flash-latest'
+  try {
+    await ping(model)
+  } catch (e) {
+    if (!(e instanceof GeminiError) || e.kind !== 'model') return tag(e, 'chamada de teste')
+    try {
+      model = await resolveModel(key, deps, { force: true })
+    } catch (e2) {
+      return tag(e2, 'lista de modelos')
+    }
+    try {
+      await ping(model)
+    } catch (e3) {
+      return tag(e3, 'chamada de teste')
+    }
+  }
+  await kvSet(MODEL_KEY, { name: model, at: deps.now() }).catch(() => {})
+  return { model, ms: deps.now() - t0 }
 }

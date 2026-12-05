@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Banner, Button, Card } from '@/components/ui'
 import { Icon } from '@/components/Icon'
 import { cleanKey, deleteGeminiKey, getGeminiKey, isStoragePersisted, looksLikeKey, maskKey, saveGeminiKey } from '@/services/gemini/secret'
-import { describeError, testKey } from '@/services/gemini/client'
+import { describeError, GeminiError, testKey } from '@/services/gemini/client'
 import { toast } from '@/store/ui'
 
 type Status = { kind: 'idle' } | { kind: 'busy'; text: string } | { kind: 'ok'; text: string } | { kind: 'err'; text: string }
@@ -45,12 +45,15 @@ export default function GeminiSection() {
       setStatus({ kind: 'err', text: 'Cole ou salve uma chave primeiro.' })
       return
     }
-    setStatus({ kind: 'busy', text: 'Testando com o Google…' })
+    setStatus({ kind: 'busy', text: 'Testando com o Google… (até 15 segundos)' })
+    const t0 = Date.now()
     try {
       const r = await testKey(k)
-      setStatus({ kind: 'ok', text: `Funcionando. Modelo: ${r.model}.` })
+      setStatus({ kind: 'ok', text: `Funcionando. Modelo: ${r.model} (${(r.ms / 1000).toFixed(1)} s).` })
     } catch (e) {
-      setStatus({ kind: 'err', text: `Não funcionou: ${describeError(e)}.` })
+      const ge = e instanceof GeminiError ? e : null
+      const bits = [ge?.step && `etapa: ${ge.step}`, ge?.status && `HTTP ${ge.status}`, `${((Date.now() - t0) / 1000).toFixed(1)} s`, typeof navigator !== 'undefined' && navigator.onLine === false ? 'aparelho sem internet' : ''].filter(Boolean)
+      setStatus({ kind: 'err', text: `Não funcionou: ${describeError(e)}. (${bits.join(' · ')}) Toque em Testar para tentar de novo.` })
     }
   }
   const erase = async () => {
