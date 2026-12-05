@@ -50,8 +50,8 @@ test.describe('PWA', () => {
     await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
     await expect(page.getByRole('region', { name: 'Resumo do carrinho' })).toContainText('R$ 10,00', { timeout: 15000 })
     await expect(page.getByText('Leite', { exact: true })).toBeVisible()
-    const v = await page.evaluate(async () => (await (await fetch('/ShopSmart/sw.js')).text()).includes('nova-versao-teste'))
-    expect(v).toBe(true)
+    // a página recarrega ao aplicar a atualização: tenta de novo até estabilizar
+    await expect.poll(() => page.evaluate(async () => (await (await fetch('/ShopSmart/sw.js')).text()).includes('nova-versao-teste')).catch(() => false), { timeout: 15000 }).toBe(true)
     } finally {
       fs.writeFileSync(swPath, original)
     }
