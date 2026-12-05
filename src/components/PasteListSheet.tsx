@@ -3,7 +3,8 @@ import { Sheet } from './Sheet'
 import { Button, Banner, TextArea } from './ui'
 import { Icon } from './Icon'
 import { CATEGORIES } from '@/domain/categories'
-import { parsePastedList, type PasteItem, type PasteResult } from '@/domain/paste/parse'
+import type { PasteItem, PasteResult } from '@/domain/paste/parse'
+import { readPastedList } from '@/services/pasteAI'
 import { applyPaste, type EditedItem } from '@/domain/paste/apply'
 import { ANY_STORE } from '@/domain/stores'
 import { useAppState } from '@/store/store'
@@ -41,6 +42,8 @@ export default function PasteListSheet({ listId, open, onClose }: { listId: stri
   const [notes, setNotes] = useState<{ text: string; keep: boolean }[]>([])
   const [result, setResult] = useState<PasteResult | null>(null)
   const [canPaste, setCanPaste] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
     if (open) {
@@ -48,6 +51,7 @@ export default function PasteListSheet({ listId, open, onClose }: { listId: stri
       setRows(null)
       setNotes([])
       setResult(null)
+      setBusy(false)
       setCanPaste(typeof navigator !== 'undefined' && !!navigator.clipboard?.readText)
     }
   }, [open])
@@ -60,19 +64,35 @@ export default function PasteListSheet({ listId, open, onClose }: { listId: stri
     return [...set.values()]
   }, [stores, rows])
 
-  const analyze = () => {
-    if (!data || !text.trim()) return
-    const res = parsePastedList(text, {
-      stores: stores,
-      knownStoreNames: [...supermarkets.map((s) => s.name), ...purchases.map((p) => p.supermarketName), ...data.markets.map((m) => m.name).filter((n) => !/^mercado [ab]$/i.test(n))],
-      products: [...catalog.map((p) => p.name), ...Object.values(frequent).map((f) => f.name)],
-      existing: data.products.map((p) => ({ id: p.id, name: p.name, quantity: p.quantity })),
-    })
+  const analyze = async () => {
+    if (!data || !text.trim() || busy) return
+    const storeNames = [...stores.map((st) => st.name), ...supermarkets.map((x) => x.name), ...purchases.map((p) => p.supermarketName), ...data.markets.map((m) => m.name).filter((n) => !/^mercado [ab]$/i.test(n))]
+    abortRef.current?.abort()
+    const ctrl = new AbortController()
+    abortRef.current = ctrl
+    setBusy(true)
+    let res: PasteResult
+    try {
+      res = await readPastedList(
+        text,
+        {
+          stores: stores,
+          knownStoreNames: storeNames,
+          products: [...catalog.map((p) => p.name), ...Object.values(frequent).map((f) => f.name)],
+          existing: data.products.map((p) => ({ id: p.id, name: p.name, quantity: p.quantity })),
+        },
+        { storeNames: [...new Set(storeNames)], signal: ctrl.signal },
+      )
+    } catch {
+      setBusy(false)
+      return
+    }
+    setBusy(false)
     setResult(res)
     setRows(
       res.items.map((i) => ({
         ...i,
-        include: true,
+        include: !i.suspect,
         storeChoice: i.storeNames[0] ?? '',
         action: i.dupAction ?? 'keep',
         nameFixed: i.fixes.length > 0,
@@ -131,7 +151,7 @@ export default function PasteListSheet({ listId, open, onClose }: { listId: stri
             </Button>
           </>
         ) : (
-          <Button variant="primary" block icon="Zap" onClick={analyze} disabled={!text.trim()}>Analisar texto</Button>
+          <Button variant="primary" block icon={busy ? 'LoaderCircle' : 'Zap'} onClick={() => void analyze()} disabled={!text.trim() || busy}>{busy ? 'Lendo a lista…' : 'Analisar texto'}</Button>
         )
       }
     >
@@ -143,6 +163,8 @@ export default function PasteListSheet({ listId, open, onClose }: { listId: stri
         </div>
       ) : (
         <div className="stack">
+          {result!.engine === 'gemini' && <div className="xs muted"><Icon name="Sparkles" size={13} /> Lido com Gemini. Confira antes de adicionar.</div>}
+          {result!.notice && <Banner tone="warn" icon="Info">{result!.notice}</Banner>}
           <div className="paste-summary small" role="status">
             <b>{st!.items}</b> {st!.items === 1 ? 'item' : 'itens'}
             {st!.fixed > 0 && <> · <span className="tag fixed">{st!.fixed} corrigido{st!.fixed > 1 ? 's' : ''}</span></>}
@@ -195,6 +217,8 @@ export default function PasteListSheet({ listId, open, onClose }: { listId: stri
                     <button className="xs link" onClick={() => patch(r.id, { name: r.name.replace(d.from, d.to), doubts: r.doubts.filter((x) => x !== d), fixes: [...r.fixes, d] })}>usar “{d.to}”</button>
                   </div>
                 ))}
+                {r.suspect && <div className="tag-line"><span className="tag doubt">atenção: {r.suspect} (desmarcado)</span></div>}
+                {r.aiDoubt && <div className="tag-line"><span className="tag doubt">dúvida do Gemini: {r.aiDoubt}</span></div>}
                 {r.unknown.length > 0 && <div className="tag-line"><span className="tag unk">não reconhecido: {r.unknown.join(', ')} (mantido como digitado)</span></div>}
                 {r.dup && (
                   <div className="tag-line">

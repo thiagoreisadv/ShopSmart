@@ -8,6 +8,7 @@ import { usePwa, applyUpdate } from '@/hooks/usePwa'
 import { Button } from '@/components/ui'
 import { navigate } from '@/router'
 import BackupSection from './Backup'
+import GeminiSection from './GeminiSection'
 
 export default function Settings() {
   const s = useAppState((st) => st.settings)
@@ -33,6 +34,7 @@ export default function Settings() {
         <TextInput label="Cidade padrão" value={s.defaultCity} onChange={(e) => updateSettings({ defaultCity: e.target.value })} placeholder="Ex.: Loanda" />
         <div className="row between"><div><div className="bold small">Consultar bases públicas</div><div className="xs muted">Open Food Facts, Open Beauty Facts e Open Products Facts ao ler um código novo. O código lido é enviado a esses serviços.</div></div><Switch checked={s.catalogLookupExternal} onChange={(v) => updateSettings({ catalogLookupExternal: v })} label="Consultar bases públicas" /></div>
       </Card>
+      <GeminiSection />
       <section className="stack" id="backup" aria-label="Backup e restauração">
         <h2 style={{ fontSize: 16 }}>Backup e restauração</h2>
         <BackupSection />

@@ -45,6 +45,12 @@ export interface PasteItem {
   dupAction?: 'merge' | 'skip' | 'keep'
   /** mercado citado que ainda não existe na lista */
   newStore?: boolean
+  /** quem leu o item */
+  source?: 'gemini' | 'local'
+  /** não consegui ligar o item ao texto colado (ou a correção parece trocar marca): fica desmarcado por padrão */
+  suspect?: string
+  /** dúvida levantada pelo Gemini */
+  aiDoubt?: string
 }
 export interface PasteNote {
   text: string
@@ -54,6 +60,10 @@ export interface PasteResult {
   items: PasteItem[]
   notes: PasteNote[]
   newStores: string[]
+  /** quem leu o texto */
+  engine: 'gemini' | 'local'
+  /** por que o leitor simples foi usado no lugar do Gemini (quando for o caso) */
+  notice?: string
   stats: { lines: number; items: number; fixed: number; doubts: number; dups: number; unknown: number }
 }
 
@@ -64,7 +74,7 @@ interface Vocab {
   /** formas que vieram do seu histórico (mais confiáveis que o dicionário) */
   user: Set<string>
 }
-function buildVocab(userPhrases: string[]): Vocab {
+export function buildVocab(userPhrases: string[]): Vocab {
   const forms = new Map<string, string>()
   const user = new Set<string>()
   const addWord = (w: string, override: boolean) => {
@@ -170,7 +180,7 @@ interface StoreHit {
   name: string
   fixed?: string // texto original, quando houve correção
 }
-function makeStoreResolver(ctx: PasteContext) {
+export function makeStoreResolver(ctx: PasteContext) {
   const names = [...new Set([...ctx.stores.map((s) => s.name), ...(ctx.knownStoreNames ?? [])].map((s) => s.trim()).filter(Boolean))]
   const clean = (s: string) => norm(s).replace(/^(supermercados?|mercado|mercadinho|atacado|atacadista|hiper|loja)\s+/, '')
   return (part: string): StoreHit | null => {
@@ -185,7 +195,7 @@ function makeStoreResolver(ctx: PasteContext) {
     return null
   }
 }
-function resolveAlt(part: string, resolve: (s: string) => StoreHit | null): StoreHit[] | null {
+export function resolveAlt(part: string, resolve: (s: string) => StoreHit | null): StoreHit[] | null {
   const parts = part.split(/\s+ou\s+|\s*\/\s*|\s*,\s*|\s+e\/ou\s+/i).map((s) => s.trim()).filter(Boolean)
   if (!parts.length || parts.length > 4) return null
   const hits: StoreHit[] = []
@@ -412,10 +422,29 @@ export function parsePastedList(text: string, ctx: PasteContext): PasteResult {
     handleLine(rawLine.trim(), line)
   }
 
-  // ---------- repetidos ----------
-  const existing = new Map((ctx.existing ?? []).map((e) => [key(e.name), e]))
+  markDuplicates(items, ctx.existing ?? [])
+
+  return { items, notes, newStores, engine: 'local', stats: computeStats(items, counted) }
+}
+
+export function computeStats(items: PasteItem[], lines: number): PasteResult['stats'] {
+  return {
+    lines,
+    items: items.length,
+    fixed: items.filter((i) => i.fixes.length || i.storeFix).length,
+    doubts: items.filter((i) => i.doubts.length || i.suspect || i.aiDoubt).length,
+    dups: items.filter((i) => i.dup).length,
+    unknown: items.filter((i) => i.unknown.length).length,
+  }
+}
+
+/** Marca repetidos: contra a lista atual (padrão: ignorar) e dentro do próprio texto (padrão: somar). */
+export function markDuplicates(items: PasteItem[], existingItems: { id: string; name: string; quantity: number }[]): void {
+  const existing = new Map(existingItems.map((e) => [key(e.name), e]))
   const seen = new Map<string, number>()
   items.forEach((it, i) => {
+    delete it.dup
+    delete it.dupAction
     const k = key(it.name)
     const ex = existing.get(k)
     if (ex) {
@@ -427,18 +456,4 @@ export function parsePastedList(text: string, ctx: PasteContext): PasteResult {
       it.dupAction = 'merge'
     } else seen.set(k, i)
   })
-
-  return {
-    items,
-    notes,
-    newStores,
-    stats: {
-      lines: counted,
-      items: items.length,
-      fixed: items.filter((i) => i.fixes.length || i.storeFix).length,
-      doubts: items.filter((i) => i.doubts.length).length,
-      dups: items.filter((i) => i.dup).length,
-      unknown: items.filter((i) => i.unknown.length).length,
-    },
-  }
 }
