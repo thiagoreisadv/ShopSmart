@@ -3,10 +3,10 @@
  * - Nunca toca no IndexedDB/localStorage: atualizar o app não apaga dados nem interrompe uma compra em andamento.
  * - Cache de runtime (catálogo de produtos e motor OCR) é preservado entre versões.
  */
-const VERSION = '19b4bc7e912a'
+const VERSION = '5327fcaddd3a'
 const SHELL_CACHE = `shopsmart-shell-${VERSION}`
 const RUNTIME_CACHE = 'shopsmart-runtime-v1'
-const PRECACHE = ["assets/AnimatedNumber-DEyVTNZS.js", "assets/Catalog-DE5J9oXB.js", "assets/Charts-COFm30rZ.js", "assets/Comparator-CFlmvAiJ.js", "assets/Finance-CaxPltMv.js", "assets/FuelCalc-HxTkk_gQ.js", "assets/Home-DDgqsmeM.js", "assets/Lists-Z6pGDlda.js", "assets/Page-GFS6d3uS.js", "assets/Purchases-DW2q6-xg.js", "assets/Settings-B_eUqSmb.js", "assets/Sheet-DIU1az-a.js", "assets/Shop-TPBz8Trr.js", "assets/SmartCapture-DHWzqAle.js", "assets/UnitCalc-BktgVCo-.js", "assets/dates-waE83WNH.js", "assets/decode-D5pDNuwq.js", "assets/download-DecS7t1q.js", "assets/engine-RH9GDh0l.js", "assets/finance-CjaF8cHA.js", "assets/index-ClX8686y.css", "assets/index-Dz62AW9e.js", "assets/lookup-BQLzEWk8.js", "assets/prices-DnNGY-jR.js", "assets/src-CEx9ps4y.js", "assets/useLocalStorage-DZLcUfWV.js", "favicon.svg", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "index.html", "manifest.webmanifest"]
+const PRECACHE = ["assets/AnimatedNumber-BBEDApGf.js", "assets/Catalog-BSmGC9gq.js", "assets/Charts-BpdBooLH.js", "assets/Comparator-C-lAXY5t.js", "assets/Finance-ttHz64Oe.js", "assets/FuelCalc-DQe6HEPQ.js", "assets/Home-CqBtdxdu.js", "assets/Lists-DPMTabWU.js", "assets/Page-BMLAK264.js", "assets/PasteListSheet-DTfgge8Q.js", "assets/Purchases-NYzgeehD.js", "assets/Settings-DgOuyze-.js", "assets/Sheet-CWOJWrl0.js", "assets/Shop-CG4WqX8W.js", "assets/SmartCapture-ByxoAD6l.js", "assets/UnitCalc-Di7sm0Fe.js", "assets/dates-waE83WNH.js", "assets/decode-D5pDNuwq.js", "assets/download-DecS7t1q.js", "assets/engine-Dfb6CJ-p.js", "assets/finance-CViOGZEM.js", "assets/index-D5fFPgkP.css", "assets/index-c3fZGlXB.js", "assets/lookup-Bg0hY5Mb.js", "assets/prices-DnNGY-jR.js", "assets/secret-DQAW3nN3.js", "assets/src-B_-lY7YV.js", "assets/useLocalStorage-OZl0e-F8.js", "favicon.svg", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "index.html", "manifest.webmanifest"]
 const SCOPE = self.registration.scope
 
 const abs = (p) => new URL(p, SCOPE).href
