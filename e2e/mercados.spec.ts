@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { go, openApp, seedV1 } from './helpers'
+import { openApp, seedV1 } from './helpers'
 
 test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true })
 
